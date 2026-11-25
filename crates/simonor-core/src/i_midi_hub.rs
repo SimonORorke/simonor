@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::sync::{Arc, Mutex};
 use crate::IIo;
-use crate::MidiDeviceStrategy;
+use crate::MidiHubStrategy;
 
 /// The raw seam by which `MidiHub` reports inbound MIDI messages to whatever processes them.
 /// `MidiHub` raises raw messages only and has no knowledge of the receiver.
@@ -22,7 +22,7 @@ pub trait IMidiHub {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>>;
 
     fn init(
@@ -33,7 +33,7 @@ pub trait IMidiHub {
 
     fn input(&self) -> &dyn IIo;
 
-    fn io(&self, device_strategy: &dyn MidiDeviceStrategy) -> &dyn IIo;
+    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo;
 
     fn is_output_device_connected(&self) -> bool;
 
@@ -42,7 +42,7 @@ pub trait IMidiHub {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     );
 }
 

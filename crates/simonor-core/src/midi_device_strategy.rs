@@ -6,28 +6,27 @@ pub enum DeviceType {
     Output,
 }
 
-/// This trait is used to implement strategies that depend on whether a MIDI device is input or
-/// output.
-pub trait MidiDeviceStrategy: Send + Sync {
+pub trait MidiHubStrategy: Send + Sync {
     /// Makes a clone of the current strategy that needs to be used when cross-threading.
     /// The code is the same for all strategies. But the compiler does not allow it to be
     /// implemented here as a default method.
-    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy>;
+    fn clone_box(&self) -> Box<dyn MidiHubStrategy>;
 
     fn device_type(&self) -> &DeviceType;
     fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo;
-    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str;
-    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str);
     fn msg_cannot_connect(&self, device_name: &str) -> String;
     fn msg_connect(&self) -> &str;
     fn msg_connected(&self, device_name: &str) -> String;
     fn msg_refreshed_reconnect(&self) -> &str;
 }
 
-impl Clone for Box<dyn MidiDeviceStrategy> {
-    fn clone(&self) -> Self {
-        self.clone_box()
-    }
+/// This trait is used to implement strategies that depend on whether a MIDI device is input or
+/// output.
+pub trait MidiDeviceStrategy: MidiHubStrategy + Send + Sync {
+    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy>;
+
+    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str;
+    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str);
 }
 
 #[derive(Clone)]
@@ -40,8 +39,8 @@ impl MidiInputStrategy {
     }
 }
 
-impl MidiDeviceStrategy for MidiInputStrategy {
-    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
+impl MidiHubStrategy for MidiInputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiHubStrategy> {
         Box::new(self.clone())
     }
 
@@ -51,14 +50,6 @@ impl MidiDeviceStrategy for MidiInputStrategy {
 
     fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo {
         midi.input()
-    }
-
-    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {
-        settings.midi_input_device()
-    }
-
-    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str) {
-        settings.set_midi_input_device(device_name);
     }
 
     fn msg_cannot_connect(&self, device_name: &str) -> String {
@@ -79,6 +70,20 @@ impl MidiDeviceStrategy for MidiInputStrategy {
     }
 }
 
+impl MidiDeviceStrategy for MidiInputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
+        todo!()
+    }
+
+    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {
+        settings.midi_input_device()
+    }
+
+    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str) {
+        settings.set_midi_input_device(device_name);
+    }
+}
+
 #[derive(Clone)]
 pub struct MidiOutputStrategy {
 }
@@ -89,8 +94,8 @@ impl MidiOutputStrategy {
     }
 }
 
-impl MidiDeviceStrategy for MidiOutputStrategy {
-    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
+impl MidiHubStrategy for MidiOutputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiHubStrategy> {
         Box::new(self.clone())
     }
 
@@ -100,14 +105,6 @@ impl MidiDeviceStrategy for MidiOutputStrategy {
 
     fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo {
         midi.output()
-    }
-
-    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {
-        settings.midi_output_device()
-    }
-
-    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str) {
-        settings.set_midi_output_device(device_name);
     }
 
     fn msg_cannot_connect(&self, device_name: &str) -> String {
@@ -125,5 +122,19 @@ impl MidiDeviceStrategy for MidiOutputStrategy {
 
     fn msg_refreshed_reconnect(&self) -> &str {
         "Refreshed MIDI output devices. You must (re)connect."
+    }
+}
+
+impl MidiDeviceStrategy for MidiOutputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
+        todo!()
+    }
+
+    fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {
+        settings.midi_output_device()
+    }
+
+    fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str) {
+        settings.set_midi_output_device(device_name);
     }
 }

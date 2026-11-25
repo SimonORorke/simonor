@@ -23,7 +23,8 @@ pub use i_midi_hub::{IMidiHub, MidiReceiver, SharedMidiHub, SharedOutput};
 pub use i_midi_manager::{IMidiManager, MidiInputListener, SharedMidiManager};
 pub use listener_slot::ListenerSlot;
 pub use midi_desktop_settings::{MidiDesktopSettings};
-pub use midi_device_strategy::{DeviceType, MidiDeviceStrategy, MidiInputStrategy, MidiOutputStrategy};
+pub use midi_device_strategy::{DeviceType, MidiDeviceStrategy, MidiHubStrategy,
+                               MidiInputStrategy, MidiOutputStrategy};
 pub use midi_hub::{MidiHub};
 pub use midi_manager::{MidiManager};
 pub use midi_message_batch::{MidiMessageBatch};

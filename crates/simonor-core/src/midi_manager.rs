@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use crate::{MidiDeviceStrategy, DeviceType};
+use crate::{MidiHubStrategy, DeviceType};
 use crate::{IMidiHub, IMidiManager, MidiHub, MidiInputListener, MidiReceiver, SharedOutput};
 use crate::IIo;
 
@@ -154,7 +154,7 @@ impl IMidiHub for MidiManager {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let were_ports_connected = self.hub.are_devices_connected();
         // self.stop_download_monitor();
@@ -198,7 +198,7 @@ impl IMidiHub for MidiManager {
         self.hub.input()
     }
 
-    fn io(&self, device_strategy: &dyn MidiDeviceStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
         device_strategy.io(&self.hub)
     }
 
@@ -213,7 +213,7 @@ impl IMidiHub for MidiManager {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) {
         let were_devices_connected = self.hub.are_devices_connected();
         // self.stop_download_monitor();

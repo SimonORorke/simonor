@@ -4,7 +4,7 @@ use midir::{
 };
 use std::error::Error;
 use std::sync::{Arc, Mutex};
-use crate::{MidiDeviceStrategy, DeviceType};
+use crate::{MidiHubStrategy, DeviceType};
 use crate::{IMidiHub, MidiReceiver, SharedOutput};
 use crate::{IIo, Io};
 
@@ -40,7 +40,7 @@ impl MidiHub {
     fn connect_input_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         trace!("connect_input_device: start");
         self.disconnect_input_device();
@@ -80,7 +80,7 @@ impl MidiHub {
     fn connect_output_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         self.disconnect_output_device();
         let output = &mut self.output;
@@ -176,7 +176,7 @@ impl IMidiHub for MidiHub {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         match device_strategy.device_type() {
             DeviceType::Input => self.connect_input_device(index, device_strategy)?,
@@ -198,7 +198,7 @@ impl IMidiHub for MidiHub {
         &self.input
     }
 
-    fn io(&self, device_strategy: &dyn MidiDeviceStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
         device_strategy.io(self)
     }
 
@@ -213,7 +213,7 @@ impl IMidiHub for MidiHub {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) {
         match device_strategy.device_type() {
             DeviceType::Input => self.refresh_input_devices(device_name),

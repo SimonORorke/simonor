@@ -1,6 +1,6 @@
 use std::error::Error;
 use std::sync::{LazyLock, Mutex, MutexGuard};
-use simonor_core::{DeviceType, IIo, IMidiHub, IMidiManager, MidiDeviceStrategy};
+use simonor_core::{DeviceType, IIo, IMidiHub, IMidiManager, MidiHubStrategy};
 use crate::MockIo;
 
 pub fn mock_midi_manager() -> MutexGuard<'static, MockMidiManager> {
@@ -18,20 +18,20 @@ pub struct MockMidiManager {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub connect_device_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub io_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 
     pub is_output_device_connected: bool,
     pub is_receiving_data: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub refresh_devices_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 
     pub start_instrument_connection_monitor_count: u16,
     pub stop_instrument_connection_monitor_count: u16,
@@ -116,7 +116,7 @@ impl IMidiHub for MockMidiManagerImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
@@ -153,7 +153,7 @@ impl IMidiHub for MockMidiManagerImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiDeviceStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
@@ -173,7 +173,7 @@ impl IMidiHub for MockMidiManagerImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;
@@ -220,19 +220,19 @@ pub struct MockMidiHub {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub connect_device_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub io_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 
     pub is_output_device_connected: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiDeviceStrategy>>,
+    pub refresh_devices_device_strategy: Option<Box<dyn MidiHubStrategy>>,
 }
 
 impl MockMidiHub {
@@ -306,7 +306,7 @@ impl IMidiHub for MockMidiHubImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
@@ -343,7 +343,7 @@ impl IMidiHub for MockMidiHubImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiDeviceStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
@@ -363,7 +363,7 @@ impl IMidiHub for MockMidiHubImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiDeviceStrategy,
+        device_strategy: &dyn MidiHubStrategy,
     ) {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;
