@@ -1,4 +1,5 @@
 pub mod build_helper;
+pub mod desktop_settings;
 pub mod error_notifier;
 pub mod i_midi_hub;
 pub mod i_midi_manager;
@@ -16,6 +17,7 @@ pub mod settings_io;
 pub mod version_checker;
 
 pub use build_helper::BuildHelper;
+pub use desktop_settings::{DesktopSettings};
 pub use error_notifier::{ErrorNotifier, SharedErrorNotifier};
 pub use i_midi_hub::{IMidiHub, MidiReceiver, SharedMidiHub, SharedOutput};
 pub use i_midi_manager::{IMidiManager, MidiInputListener, SharedMidiManager};
