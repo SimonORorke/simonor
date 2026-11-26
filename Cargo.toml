@@ -1,11 +1,11 @@
 [package]
 name = "simonor"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
-simonor-core = { version = "0.1.0", path = "crates/simonor-core" }
-simonor-testing = { version = "0.1.0", path = "crates/simonor-testing", optional = true }
+simonor-core = { version = "0.1.1", path = "crates/simonor-core" }
+simonor-testing = { version = "0.1.1", path = "crates/simonor-testing", optional = true }
 
 [dev-dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
