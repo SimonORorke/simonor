@@ -18,20 +18,20 @@ pub struct MockMidiManager {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub connect_device_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub io_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub is_output_device_connected: bool,
     pub is_receiving_data: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub refresh_devices_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub start_instrument_connection_monitor_count: u16,
     pub stop_instrument_connection_monitor_count: u16,
@@ -47,20 +47,20 @@ impl MockMidiManager {
             connect_device_err: None,
             connect_device_count: 0,
             connect_device_index: None,
-            connect_device_device_strategy: None,
+            connect_device_connection_strategy: None,
 
             init_input_device_name: None,
             init_output_device_name: None,
 
             io_count: 0,
-            io_device_strategy: None,
+            io_connection_strategy: None,
 
             is_output_device_connected: false,
             is_receiving_data: false,
 
             refresh_devices_count: 0,
             refresh_devices_device_name: None,
-            refresh_devices_device_strategy: None,
+            refresh_devices_connection_strategy: None,
 
             start_instrument_connection_monitor_count: 0,
             stop_instrument_connection_monitor_count: 0,
@@ -116,13 +116,13 @@ impl IMidiConnector for MockMidiManagerImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
         state.connect_device_index = Some(index);
-        state.connect_device_device_strategy = Some(device_strategy.clone_box());
-        match device_strategy.device_type() {
+        state.connect_device_connection_strategy = Some(connection_strategy.clone_box());
+        match connection_strategy.device_type() {
             DeviceType::Input => {
                 if state.is_output_device_connected {
                     state.are_devices_connected = true;
@@ -153,13 +153,13 @@ impl IMidiConnector for MockMidiManagerImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
+    fn io(&self, connection_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
-            state.io_device_strategy = Some(device_strategy.clone_box());
+            state.io_connection_strategy = Some(connection_strategy.clone_box());
         }
-        device_strategy.io(self)
+        connection_strategy.io(self)
     }
 
     fn is_output_device_connected(&self) -> bool {
@@ -173,14 +173,14 @@ impl IMidiConnector for MockMidiManagerImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;
         state.refresh_devices_device_name = Some(device_name.to_string());
-        state.refresh_devices_device_strategy = Some(device_strategy.clone_box());
+        state.refresh_devices_connection_strategy = Some(connection_strategy.clone_box());
         state.are_devices_connected = false;
-        if *device_strategy.device_type() == DeviceType::Output {
+        if *connection_strategy.device_type() == DeviceType::Output {
             state.is_output_device_connected = false;
         }
     }
@@ -220,19 +220,19 @@ pub struct MockMidiConnector {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub connect_device_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub io_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub is_output_device_connected: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
+    pub refresh_devices_connection_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 }
 
 impl MockMidiConnector {
@@ -245,19 +245,19 @@ impl MockMidiConnector {
             connect_device_err: None,
             connect_device_count: 0,
             connect_device_index: None,
-            connect_device_device_strategy: None,
+            connect_device_connection_strategy: None,
 
             init_input_device_name: None,
             init_output_device_name: None,
 
             io_count: 0,
-            io_device_strategy: None,
+            io_connection_strategy: None,
 
             is_output_device_connected: false,
 
             refresh_devices_count: 0,
             refresh_devices_device_name: None,
-            refresh_devices_device_strategy: None,
+            refresh_devices_connection_strategy: None,
         }
     }
 
@@ -306,13 +306,13 @@ impl IMidiConnector for MockMidiConnectorImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
         state.connect_device_index = Some(index);
-        state.connect_device_device_strategy = Some(device_strategy.clone_box());
-        match device_strategy.device_type() {
+        state.connect_device_connection_strategy = Some(connection_strategy.clone_box());
+        match connection_strategy.device_type() {
             DeviceType::Input => {
                 if state.is_output_device_connected {
                     state.are_devices_connected = true;
@@ -343,13 +343,13 @@ impl IMidiConnector for MockMidiConnectorImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
+    fn io(&self, connection_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
-            state.io_device_strategy = Some(device_strategy.clone_box());
+            state.io_connection_strategy = Some(connection_strategy.clone_box());
         }
-        device_strategy.io(self)
+        connection_strategy.io(self)
     }
 
     fn is_output_device_connected(&self) -> bool {
@@ -363,14 +363,14 @@ impl IMidiConnector for MockMidiConnectorImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;
         state.refresh_devices_device_name = Some(device_name.to_string());
-        state.refresh_devices_device_strategy = Some(device_strategy.clone_box());
+        state.refresh_devices_connection_strategy = Some(connection_strategy.clone_box());
         state.are_devices_connected = false;
-        if *device_strategy.device_type() == DeviceType::Output {
+        if *connection_strategy.device_type() == DeviceType::Output {
             state.is_output_device_connected = false;
         }
     }

@@ -23,7 +23,7 @@ pub trait IMidiConnector {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>>;
 
     fn init(
@@ -34,7 +34,7 @@ pub trait IMidiConnector {
 
     fn input(&self) -> &dyn IIo;
 
-    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo;
+    fn io(&self, connection_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo;
 
     fn is_output_device_connected(&self) -> bool;
 
@@ -43,7 +43,7 @@ pub trait IMidiConnector {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     );
 }
 
@@ -79,7 +79,7 @@ impl MidiConnector {
     fn connect_input_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         trace!("connect_input_device: start");
         self.disconnect_input_device();
@@ -109,7 +109,7 @@ impl MidiConnector {
                 Err(_) => {
                     trace!("connect_input_device: error");
                     // See comment in connect_output_device.
-                    return Err(device_strategy.msg_cannot_connect(&device_name).into());
+                    return Err(connection_strategy.msg_cannot_connect(&device_name).into());
                 }
             }
         }
@@ -119,7 +119,7 @@ impl MidiConnector {
     fn connect_output_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         self.disconnect_output_device();
         let output = &mut self.output;
@@ -149,7 +149,7 @@ impl MidiConnector {
                 // I don't see how to disable multi-client support.
                 // So I currently cannot test exclusive connections any more.
                 {
-                    return Err(device_strategy.msg_cannot_connect(&device_name).into());
+                    return Err(connection_strategy.msg_cannot_connect(&device_name).into());
                 }
             }
         }
@@ -215,11 +215,11 @@ impl IMidiConnector for MidiConnector {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
-        match device_strategy.device_type() {
-            DeviceType::Input => self.connect_input_device(index, device_strategy)?,
-            DeviceType::Output => self.connect_output_device(index, device_strategy)?,
+        match connection_strategy.device_type() {
+            DeviceType::Input => self.connect_input_device(index, connection_strategy)?,
+            DeviceType::Output => self.connect_output_device(index, connection_strategy)?,
         }
         Ok(())
     }
@@ -237,8 +237,8 @@ impl IMidiConnector for MidiConnector {
         &self.input
     }
 
-    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
-        device_strategy.io(self)
+    fn io(&self, connection_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
+        connection_strategy.io(self)
     }
 
     fn is_output_device_connected(&self) -> bool {
@@ -252,9 +252,9 @@ impl IMidiConnector for MidiConnector {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) {
-        match device_strategy.device_type() {
+        match connection_strategy.device_type() {
             DeviceType::Input => self.refresh_input_devices(device_name),
             DeviceType::Output => self.refresh_output_devices(device_name),
         }

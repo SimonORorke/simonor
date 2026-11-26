@@ -58,7 +58,7 @@ impl MidiReceiver for MonitoringReceiver {
 /// connection-lifecycle events to its `MidiInputListener`.
 pub struct MidiManager {
     connection_monitor_stopper_sender: Option<mpsc::Sender<()>>,
-    hub: MidiConnector,
+    connector: MidiConnector,
     is_connection_monitor_running: bool,
     /// The generic reception state, shared with the `MonitoringReceiver` and the spawned monitor /
     /// watchdog threads.
@@ -80,7 +80,7 @@ impl MidiManager {
         })) as Arc<Mutex<dyn MidiReceiver>>;
         Self {
             connection_monitor_stopper_sender: None,
-            hub: MidiConnector::new(output_connection, receiver),
+            connector: MidiConnector::new(output_connection, receiver),
             is_connection_monitor_running: false,
             input_state,
             listener,
@@ -141,12 +141,12 @@ impl MidiManager {
 impl IMidiConnector for MidiManager {
     /// Return whether both input and output devices are connected.
     fn are_devices_connected(&self) -> bool {
-        self.hub.are_devices_connected()
+        self.connector.are_devices_connected()
     }
 
     fn close(&mut self) {
         trace!("close");
-        self.hub.close();
+        self.connector.close();
         // self.stop_download_monitor();
         self.stop_instrument_connection_monitor();
     }
@@ -154,13 +154,13 @@ impl IMidiConnector for MidiManager {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
-        let were_ports_connected = self.hub.are_devices_connected();
+        let were_ports_connected = self.connector.are_devices_connected();
         // self.stop_download_monitor();
         self.stop_instrument_connection_monitor();
-        self.hub.connect_device(index, device_strategy)?;
-        if *device_strategy.device_type() == DeviceType::Input {
+        self.connector.connect_device(index, connection_strategy)?;
+        if *connection_strategy.device_type() == DeviceType::Input {
             // If we have not yet received any messages from the instrument after 2 seconds,
             // show a message to the user.
             // Is this redundant?
@@ -176,9 +176,9 @@ impl IMidiConnector for MidiManager {
         }
         if !were_ports_connected {
             // The other port was already connected, so now they both are.
-            if self.hub.are_devices_connected() {
+            if self.connector.are_devices_connected() {
                 trace!("connect_device {:?}: Calling on_devices_connected_changed \
-                    because both ports are now connected", device_strategy.device_type());
+                    because both ports are now connected", connection_strategy.device_type());
                 // Raised synchronously; the listener hands off to the Presenter itself.
                 self.listener.lock().unwrap().on_devices_connected_changed();
             }
@@ -191,34 +191,34 @@ impl IMidiConnector for MidiManager {
         input_device_name: &str,
         output_device_name: &str,
     ) {
-        self.hub.init(input_device_name, output_device_name);
+        self.connector.init(input_device_name, output_device_name);
     }
 
     fn input(&self) -> &dyn IIo {
-        self.hub.input()
+        self.connector.input()
     }
 
-    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
-        device_strategy.io(&self.hub)
+    fn io(&self, connection_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
+        connection_strategy.io(&self.connector)
     }
 
     fn is_output_device_connected(&self) -> bool {
-        self.hub.is_output_device_connected()
+        self.connector.is_output_device_connected()
     }
 
     fn output(&self) -> &dyn IIo {
-        self.hub.output()
+        self.connector.output()
     }
 
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiConnectionStrategy,
+        connection_strategy: &dyn MidiConnectionStrategy,
     ) {
-        let were_devices_connected = self.hub.are_devices_connected();
+        let were_devices_connected = self.connector.are_devices_connected();
         // self.stop_download_monitor();
         self.stop_instrument_connection_monitor();
-        self.hub.refresh_devices(device_name, device_strategy);
+        self.connector.refresh_devices(device_name, connection_strategy);
         if were_devices_connected {
             // We have just disconnected one of the ports.
             trace!("refresh_devices: Calling on_devices_connected_changed because we have just disconnected one of the ports");
