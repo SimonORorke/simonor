@@ -5,8 +5,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use crate::{MidiHubStrategy, DeviceType};
-use crate::{IMidiHub, IMidiManager, MidiHub, MidiInputListener, MidiReceiver, SharedOutput};
+use crate::{MidiConnectionStrategy, DeviceType};
+use crate::{IMidiConnector, IMidiManager, MidiConnector, MidiInputListener, MidiReceiver, SharedOutput};
 use crate::IIo;
 
 /// The generic MIDI reception state: whether data is arriving and when the last message arrived.
@@ -37,7 +37,7 @@ impl MidiInputState {
     }
 }
 
-/// The `MidiReceiver` that `MidiManager` hands to its `MidiHub`: it records the generic reception
+/// The `MidiReceiver` that `MidiManager` hands to its `MidiConnector`: it records the generic reception
 /// state and forwards raw messages on to the `MidiInputListener`.
 struct MonitoringReceiver {
     input_state: Arc<MidiInputState>,
@@ -53,12 +53,12 @@ impl MidiReceiver for MonitoringReceiver {
     }
 }
 
-/// A manager for MIDI devices and messages. It owns a `MidiHub` (which handles device connection
+/// A manager for MIDI devices and messages. It owns a `MidiConnector` (which handles device connection
 /// and disconnection) and the generic reception state, and raises raw messages and
 /// connection-lifecycle events to its `MidiInputListener`.
 pub struct MidiManager {
     connection_monitor_stopper_sender: Option<mpsc::Sender<()>>,
-    hub: MidiHub,
+    hub: MidiConnector,
     is_connection_monitor_running: bool,
     /// The generic reception state, shared with the `MonitoringReceiver` and the spawned monitor /
     /// watchdog threads.
@@ -70,7 +70,7 @@ pub struct MidiManager {
     listener: Arc<Mutex<dyn MidiInputListener>>,
 }
 
-/// For public self methods, see `impl IMidiHub for MidiManager` and `impl IMidiManager for MidiManager`.
+/// For public self methods, see `impl IMidiConnector for MidiManager` and `impl IMidiManager for MidiManager`.
 impl MidiManager {
     pub fn new(output_connection: SharedOutput, listener: Arc<Mutex<dyn MidiInputListener>>) -> Self {
         let input_state = Arc::new(MidiInputState::new());
@@ -80,7 +80,7 @@ impl MidiManager {
         })) as Arc<Mutex<dyn MidiReceiver>>;
         Self {
             connection_monitor_stopper_sender: None,
-            hub: MidiHub::new(output_connection, receiver),
+            hub: MidiConnector::new(output_connection, receiver),
             is_connection_monitor_running: false,
             input_state,
             listener,
@@ -138,7 +138,7 @@ impl MidiManager {
     }
 }
 
-impl IMidiHub for MidiManager {
+impl IMidiConnector for MidiManager {
     /// Return whether both input and output devices are connected.
     fn are_devices_connected(&self) -> bool {
         self.hub.are_devices_connected()
@@ -154,7 +154,7 @@ impl IMidiHub for MidiManager {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let were_ports_connected = self.hub.are_devices_connected();
         // self.stop_download_monitor();
@@ -198,7 +198,7 @@ impl IMidiHub for MidiManager {
         self.hub.input()
     }
 
-    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         device_strategy.io(&self.hub)
     }
 
@@ -213,7 +213,7 @@ impl IMidiHub for MidiManager {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) {
         let were_devices_connected = self.hub.are_devices_connected();
         // self.stop_download_monitor();

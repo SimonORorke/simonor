@@ -1,5 +1,5 @@
 use std::sync::{Arc, Mutex};
-use crate::{IMidiHub, MidiReceiver};
+use crate::{IMidiConnector, MidiReceiver};
 
 /// The raw seam by which the generic `MidiManager` reports inbound MIDI and connection-lifecycle
 /// events to whatever interprets them. The manager raises raw
@@ -16,7 +16,7 @@ pub trait MidiInputListener: MidiReceiver {
 /// A trait that defines the interface for managing MIDI devices and messages.
 ///
 /// For the `I` prefix, see `IUiMethods`s doc comment.
-pub trait IMidiManager: IMidiHub {
+pub trait IMidiManager: IMidiConnector {
     /// Whether both MIDI devices are connected *and* data is being received from the instrument.
     /// Provided so a caller holding the manager lock can test both conditions with a single lock
     /// rather than locking the manager twice. Has a default impl; implementors need not override it.

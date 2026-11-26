@@ -1,6 +1,6 @@
 use std::error::Error;
 use std::sync::{LazyLock, Mutex, MutexGuard};
-use simonor_core::{DeviceType, IIo, IMidiHub, IMidiManager, MidiHubStrategy};
+use simonor_core::{DeviceType, IIo, IMidiConnector, IMidiManager, MidiConnectionStrategy};
 use crate::MockIo;
 
 pub fn mock_midi_manager() -> MutexGuard<'static, MockMidiManager> {
@@ -18,20 +18,20 @@ pub struct MockMidiManager {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub connect_device_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub io_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub is_output_device_connected: bool,
     pub is_receiving_data: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub refresh_devices_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub start_instrument_connection_monitor_count: u16,
     pub stop_instrument_connection_monitor_count: u16,
@@ -102,9 +102,9 @@ struct MockMidiManagerImpl {
     mock_output: MockIo,
 }
 
-// noinspection DuplicatedCode -- mirrors `impl IMidiHub for MockMidiHubImpl` below, but reads
-// and writes `MOCK_MIDI`/`MockMidiManager` state rather than `MOCK_MIDI_HUB`/`MockMidiHub`.
-impl IMidiHub for MockMidiManagerImpl {
+// noinspection DuplicatedCode -- mirrors `impl IMidiConnector for MockMidiConnectorImpl` below, but reads
+// and writes `MOCK_MIDI`/`MockMidiManager` state rather than `MOCK_MIDI_HUB`/`MockMidiConnector`.
+impl IMidiConnector for MockMidiManagerImpl {
     fn are_devices_connected(&self) -> bool {
         MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner()).are_devices_connected
     }
@@ -116,7 +116,7 @@ impl IMidiHub for MockMidiManagerImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
@@ -153,7 +153,7 @@ impl IMidiHub for MockMidiManagerImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
@@ -173,7 +173,7 @@ impl IMidiHub for MockMidiManagerImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) {
         let mut state = MOCK_MIDI.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;
@@ -202,17 +202,17 @@ impl IMidiManager for MockMidiManagerImpl {
     }
 }
 
-pub fn mock_midi_hub() -> MutexGuard<'static, MockMidiHub> {
+pub fn mock_midi_connector() -> MutexGuard<'static, MockMidiConnector> {
     MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub static MOCK_MIDI_HUB: LazyLock<Mutex<MockMidiHub>> =
-    LazyLock::new(|| Mutex::new(MockMidiHub::new_state()));
+pub static MOCK_MIDI_HUB: LazyLock<Mutex<MockMidiConnector>> =
+    LazyLock::new(|| Mutex::new(MockMidiConnector::new_state()));
 
 /// Mirrors `MockMidiManager`, but for apps (such as `octave-up-down`) that only need the
-/// connection/disconnection functionality of `IMidiHub`, not the event-raising functionality of
+/// connection/disconnection functionality of `IMidiConnector`, not the event-raising functionality of
 /// `IMidiManager`.
-pub struct MockMidiHub {
+pub struct MockMidiConnector {
     pub are_devices_connected: bool,
 
     pub close_count: u16,
@@ -220,24 +220,24 @@ pub struct MockMidiHub {
     connect_device_err: Option<String>,
     pub connect_device_count: u16,
     pub connect_device_index: Option<usize>,
-    pub connect_device_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub connect_device_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub init_input_device_name: Option<String>,
     pub init_output_device_name: Option<String>,
 
     pub io_count: u16,
-    pub io_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub io_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 
     pub is_output_device_connected: bool,
 
     pub refresh_devices_count: u16,
     pub refresh_devices_device_name: Option<String>,
-    pub refresh_devices_device_strategy: Option<Box<dyn MidiHubStrategy>>,
+    pub refresh_devices_device_strategy: Option<Box<dyn MidiConnectionStrategy>>,
 }
 
-impl MockMidiHub {
+impl MockMidiConnector {
     fn new_state() -> Self {
-        MockMidiHub {
+        MockMidiConnector {
             are_devices_connected: false,
 
             close_count: 0,
@@ -268,13 +268,13 @@ impl MockMidiHub {
         output_device_names: Vec<String>,
         initial_input_device_name: &str,
         initial_output_device_name: &str,
-    ) -> Box<dyn IMidiHub + Send> {
-        *MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner()) = MockMidiHub::new_state();
+    ) -> Box<dyn IMidiConnector + Send> {
+        *MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner()) = MockMidiConnector::new_state();
         let mut input = MockIo::new(DeviceType::Input, input_device_names);
         input.set_device(initial_input_device_name);
         let mut output = MockIo::new(DeviceType::Output, output_device_names);
         output.set_device(initial_output_device_name);
-        Box::new(MockMidiHubImpl { mock_input: input, mock_output: output })
+        Box::new(MockMidiConnectorImpl { mock_input: input, mock_output: output })
     }
 
     pub fn set_are_devices_connected(value: bool) {
@@ -287,14 +287,14 @@ impl MockMidiHub {
     }
 }
 
-struct MockMidiHubImpl {
+struct MockMidiConnectorImpl {
     mock_input: MockIo,
     mock_output: MockIo,
 }
 
-// noinspection DuplicatedCode -- mirrors `impl IMidiHub for MockMidiManagerImpl` above, but
-// reads and writes `MOCK_MIDI_HUB`/`MockMidiHub` state rather than `MOCK_MIDI`/`MockMidiManager`.
-impl IMidiHub for MockMidiHubImpl {
+// noinspection DuplicatedCode -- mirrors `impl IMidiConnector for MockMidiManagerImpl` above, but
+// reads and writes `MOCK_MIDI_HUB`/`MockMidiConnector` state rather than `MOCK_MIDI`/`MockMidiManager`.
+impl IMidiConnector for MockMidiConnectorImpl {
     fn are_devices_connected(&self) -> bool {
         MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner()).are_devices_connected
     }
@@ -306,7 +306,7 @@ impl IMidiHub for MockMidiHubImpl {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.connect_device_count += 1;
@@ -343,7 +343,7 @@ impl IMidiHub for MockMidiHubImpl {
         &self.mock_input
     }
 
-    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         {
             let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
             state.io_count += 1;
@@ -363,7 +363,7 @@ impl IMidiHub for MockMidiHubImpl {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) {
         let mut state = MOCK_MIDI_HUB.lock().unwrap_or_else(|e| e.into_inner());
         state.refresh_devices_count += 1;

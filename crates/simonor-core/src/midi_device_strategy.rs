@@ -1,4 +1,4 @@
-﻿use crate::{IIo, IMidiHub, MidiDesktopSettings};
+﻿use crate::{IIo, IMidiConnector, MidiDesktopSettings};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeviceType {
@@ -6,14 +6,14 @@ pub enum DeviceType {
     Output,
 }
 
-pub trait MidiHubStrategy: Send + Sync {
+pub trait MidiConnectionStrategy: Send + Sync {
     /// Makes a clone of the current strategy that needs to be used when cross-threading.
     /// The code is the same for all strategies. But the compiler does not allow it to be
     /// implemented here as a default method.
-    fn clone_box(&self) -> Box<dyn MidiHubStrategy>;
+    fn clone_box(&self) -> Box<dyn MidiConnectionStrategy>;
 
     fn device_type(&self) -> &DeviceType;
-    fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo;
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo;
     fn msg_cannot_connect(&self, device_name: &str) -> String;
     fn msg_connect(&self) -> &str;
     fn msg_connected(&self, device_name: &str) -> String;
@@ -22,7 +22,7 @@ pub trait MidiHubStrategy: Send + Sync {
 
 /// This trait is used to implement strategies that depend on whether a MIDI device is input or
 /// output.
-pub trait MidiDeviceStrategy: MidiHubStrategy + Send + Sync {
+pub trait MidiDeviceStrategy: MidiConnectionStrategy + Send + Sync {
     fn clone_box(&self) -> Box<dyn MidiDeviceStrategy>;
 
     fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str;
@@ -39,8 +39,8 @@ impl MidiInputStrategy {
     }
 }
 
-impl MidiHubStrategy for MidiInputStrategy {
-    fn clone_box(&self) -> Box<dyn MidiHubStrategy> {
+impl MidiConnectionStrategy for MidiInputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiConnectionStrategy> {
         Box::new(self.clone())
     }
 
@@ -48,7 +48,7 @@ impl MidiHubStrategy for MidiInputStrategy {
         &DeviceType::Input
     }
 
-    fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo {
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo {
         midi.input()
     }
 
@@ -72,7 +72,7 @@ impl MidiHubStrategy for MidiInputStrategy {
 
 impl MidiDeviceStrategy for MidiInputStrategy {
     fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
-        todo!()
+        Box::new(self.clone())
     }
 
     fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {
@@ -94,8 +94,8 @@ impl MidiOutputStrategy {
     }
 }
 
-impl MidiHubStrategy for MidiOutputStrategy {
-    fn clone_box(&self) -> Box<dyn MidiHubStrategy> {
+impl MidiConnectionStrategy for MidiOutputStrategy {
+    fn clone_box(&self) -> Box<dyn MidiConnectionStrategy> {
         Box::new(self.clone())
     }
 
@@ -103,7 +103,7 @@ impl MidiHubStrategy for MidiOutputStrategy {
         &DeviceType::Output
     }
 
-    fn io<'a>(&self, midi: &'a dyn IMidiHub) -> &'a dyn IIo {
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo {
         midi.output()
     }
 
@@ -127,7 +127,7 @@ impl MidiHubStrategy for MidiOutputStrategy {
 
 impl MidiDeviceStrategy for MidiOutputStrategy {
     fn clone_box(&self) -> Box<dyn MidiDeviceStrategy> {
-        todo!()
+        Box::new(self.clone())
     }
 
     fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str {

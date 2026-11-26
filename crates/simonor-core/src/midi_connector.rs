@@ -1,23 +1,62 @@
-use log::trace;
-use midir::{
-    MidiInput, MidiInputConnection, MidiInputPort, MidiOutput, MidiOutputPort,
-};
 use std::error::Error;
 use std::sync::{Arc, Mutex};
-use crate::{MidiHubStrategy, DeviceType};
-use crate::{IMidiHub, MidiReceiver, SharedOutput};
-use crate::{IIo, Io};
+use log::trace;
+use midir::{MidiInput, MidiInputConnection, MidiInputPort, MidiOutput, MidiOutputPort, };
+use crate::{DeviceType, IIo, Io, MidiConnectionStrategy, };
+
+/// The raw seam by which `MidiConnector` reports inbound MIDI messages to whatever processes them.
+/// `MidiConnector` raises raw messages only and has no knowledge of the receiver.
+pub trait MidiReceiver: Send + Sync {
+    /// A raw inbound MIDI message.
+    fn on_message(&mut self, raw_message: &[u8]);
+}
+
+/// A trait that defines the interface for connecting and disconnecting a MIDI input device and a
+/// MIDI output device.
+///
+/// For the `I` prefix, see `IUiMethods`s doc comment.
+pub trait IMidiConnector {
+    fn are_devices_connected(&self) -> bool;
+
+    fn close(&mut self);
+
+    fn connect_device(
+        &mut self,
+        index: usize,
+        device_strategy: &dyn MidiConnectionStrategy,
+    ) -> Result<(), Box<dyn Error>>;
+
+    fn init(
+        &mut self,
+        input_device_name: &str,
+        output_device_name: &str,
+    );
+
+    fn input(&self) -> &dyn IIo;
+
+    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo;
+
+    fn is_output_device_connected(&self) -> bool;
+
+    fn output(&self) -> &dyn IIo;
+
+    fn refresh_devices(
+        &mut self,
+        device_name: &str,
+        device_strategy: &dyn MidiConnectionStrategy,
+    );
+}
 
 /// Connects and disconnects a MIDI input device and a MIDI output device, decoupling processing
 /// of input messages (via `MidiReceiver`) and sending messages to the output device (via
 /// `SharedOutput`) from the devices themselves. Has no knowledge of connection-lifecycle events
 /// such as "devices connected changed" or "receiving data started/stopped" — see `MidiManager`,
 /// which layers those on top.
-pub struct MidiHub {
+pub struct MidiConnector {
     input: Io<MidiInputPort>,
     input_connection: Option<MidiInputConnection<()>>,
     output: Io<MidiOutputPort>,
-    /// The output connection, shared with the `MidiSender` that writes to it. `MidiHub` connects
+    /// The output connection, shared with the `MidiSender` that writes to it. `MidiConnector` connects
     /// and disconnects it; the sender reads it.
     output_connection: SharedOutput,
     /// The interpreter of inbound raw MIDI messages, injected by the owner. Wrapped in a `Mutex`
@@ -25,8 +64,8 @@ pub struct MidiHub {
     receiver: Arc<Mutex<dyn MidiReceiver>>,
 }
 
-/// For public self methods, see `impl IMidiHub for MidiHub`.
-impl MidiHub {
+/// For public self methods, see `impl IMidiConnector for MidiConnector`.
+impl MidiConnector {
     pub fn new(output_connection: SharedOutput, receiver: Arc<Mutex<dyn MidiReceiver>>) -> Self {
         Self {
             input: Io::<MidiInputPort>::new(Box::new(Self::create_midi_input())),
@@ -40,7 +79,7 @@ impl MidiHub {
     fn connect_input_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         trace!("connect_input_device: start");
         self.disconnect_input_device();
@@ -80,7 +119,7 @@ impl MidiHub {
     fn connect_output_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         self.disconnect_output_device();
         let output = &mut self.output;
@@ -158,7 +197,7 @@ impl MidiHub {
     }
 }
 
-impl IMidiHub for MidiHub {
+impl IMidiConnector for MidiConnector {
     /// Return whether both input and output devices are connected.
     fn are_devices_connected(&self) -> bool {
         if self.input_connection.is_none() {
@@ -176,7 +215,7 @@ impl IMidiHub for MidiHub {
     fn connect_device(
         &mut self,
         index: usize,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) -> Result<(), Box<dyn Error>> {
         match device_strategy.device_type() {
             DeviceType::Input => self.connect_input_device(index, device_strategy)?,
@@ -198,7 +237,7 @@ impl IMidiHub for MidiHub {
         &self.input
     }
 
-    fn io(&self, device_strategy: &dyn MidiHubStrategy) -> &dyn IIo {
+    fn io(&self, device_strategy: &dyn MidiConnectionStrategy) -> &dyn IIo {
         device_strategy.io(self)
     }
 
@@ -213,7 +252,7 @@ impl IMidiHub for MidiHub {
     fn refresh_devices(
         &mut self,
         device_name: &str,
-        device_strategy: &dyn MidiHubStrategy,
+        device_strategy: &dyn MidiConnectionStrategy,
     ) {
         match device_strategy.device_type() {
             DeviceType::Input => self.refresh_input_devices(device_name),
@@ -224,3 +263,9 @@ impl IMidiHub for MidiHub {
 
 const INPUT_CLIENT_NAME: &str = "My MIDI Input";
 const OUTPUT_CLIENT_NAME: &str = "My MIDI Output";
+
+pub type SharedMidiConnector = Arc<Mutex<Box<dyn IMidiConnector + Send>>>;
+
+/// The instrument's MIDI output connection, shared between the `MidiConnector` (which connects and
+/// disconnects it) and the `MidiSender` (which writes to it).
+pub type SharedOutput = Arc<Mutex<Option<midir::MidiOutputConnection>>>;
