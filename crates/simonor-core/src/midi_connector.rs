@@ -11,6 +11,12 @@ pub trait MidiReceiver: Send + Sync {
     fn on_message(&mut self, raw_message: &[u8]);
 }
 
+impl MidiReceiver for Box<dyn MidiReceiver> {
+    fn on_message(&mut self, raw_message: &[u8]) {
+        (**self).on_message(raw_message);
+    }
+}
+
 /// A trait that defines the interface for connecting and disconnecting a MIDI input device and a
 /// MIDI output device.
 ///
@@ -265,6 +271,8 @@ const INPUT_CLIENT_NAME: &str = "My MIDI Input";
 const OUTPUT_CLIENT_NAME: &str = "My MIDI Output";
 
 pub type SharedMidiConnector = Arc<Mutex<Box<dyn IMidiConnector + Send>>>;
+
+pub type SharedMidiReceiver = Arc<Mutex<Box<dyn MidiReceiver>>>;
 
 /// The instrument's MIDI output connection, shared between the `MidiConnector` (which connects and
 /// disconnects it) and the `MidiSender` (which writes to it).

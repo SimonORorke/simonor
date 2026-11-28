@@ -24,7 +24,7 @@ pub use midi_desktop_settings::{MidiDesktopSettings};
 pub use midi_device_strategy::{DeviceType, MidiDeviceStrategy, MidiConnectionStrategy,
                                MidiInputStrategy, MidiOutputStrategy};
 pub use midi_connector::{IMidiConnector, MidiConnector, MidiReceiver, SharedMidiConnector,
-                         SharedOutput};
+                         SharedMidiReceiver, SharedOutput};
 pub use midi_manager::{MidiManager};
 pub use midi_message_batch::{MidiMessageBatch};
 pub use midi_ports::{IIo, Io, IoDevice, Port};
