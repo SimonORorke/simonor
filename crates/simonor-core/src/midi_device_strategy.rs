@@ -20,6 +20,12 @@ pub trait MidiConnectionStrategy: Send + Sync {
     fn msg_refreshed_reconnect(&self) -> &str;
 }
 
+impl Clone for Box<dyn MidiConnectionStrategy> {
+    fn clone(&self) -> Self {
+        self.clone_box()
+    }
+}
+
 /// This trait is used to implement strategies that depend on whether a MIDI device is input or
 /// output.
 pub trait MidiDeviceStrategy: MidiConnectionStrategy + Send + Sync {
@@ -27,6 +33,13 @@ pub trait MidiDeviceStrategy: MidiConnectionStrategy + Send + Sync {
 
     fn device_setting<'a>(&self, settings: &'a dyn MidiDesktopSettings) -> &'a str;
     fn set_device_setting(&self, settings: &mut dyn MidiDesktopSettings, device_name: &str);
+}
+
+impl Clone for Box<dyn MidiDeviceStrategy> {
+    fn clone(&self) -> Self {
+        // The supertrait also has a clone_box, so name the trait.
+        MidiDeviceStrategy::clone_box(&**self)
+    }
 }
 
 #[derive(Clone)]
